@@ -4,88 +4,22 @@
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-brightgreen.svg)](#quick-start)
 
-**Jobber, Housecall Pro, and QuickBooks Online, running on your laptop: real API shapes, a believable fake business, and every failure on demand. Build and test integrations and AI agents without touching a customer's account.**
+**fieldtwin is a fake Jobber, Housecall Pro, and QuickBooks Online that runs on your computer.** Use it to build and test your code and your AI agents. You never touch a real customer's account.
 
-[Watch the two-minute demo](https://nickgeorgeai.com/fieldtwin#demo): the dashboard drives a twin, an agent's changes are listed and rewound, and a sync brings drifted books back into line.
+[Watch the two-minute demo.](https://nickgeorgeai.com/fieldtwin#demo)
 
-Point your code at `http://localhost:4010` instead of `api.getjobber.com` or `quickbooks.api.intuit.com` (or at `http://localhost:4010/housecallpro` instead of `api.housecallpro.com`). It gets the same paths, headers, and JSON back, from a fake trades business with customers, technicians, and months of jobs, quotes, invoices, and payments, kept in every system at once. Then make it hard: throttle QuickBooks, lose the answer to a write, deliver a webhook twice, jump the clock past every token's expiry. Afterwards, see exactly what your code changed, and undo it.
+## What it does
 
-```bash
-curl -X POST localhost:4010/_twin/checkpoints/before-agent           # name this moment
-# ...let your integration or agent loose on http://localhost:4010...
-curl -s "localhost:4010/_twin/checkpoints/before-agent/changes?source=api" | jq -r '.[].summary'
-```
-
-```text
-2026-07-13T11:00:00.000Z  quickbooks  CustomerCreated Id=26 "Dana Whitfield" SyncToken=0  (api)
-2026-07-13T11:00:00.000Z  quickbooks  InvoiceCreated Id=29 DocNumber=1001 "Dana Whitfield" TotalAmt=185.00 Balance=185.00  (api)
-2026-07-13T11:00:00.000Z  quickbooks  CustomerUpdated Id=3 "Harper Alder Jr" SyncToken=1  (api)
-```
-
-```bash
-curl -X POST localhost:4010/_twin/checkpoints/before-agent/rewind    # and it never happened
-```
-
-Every run starts from a seed, so the same requests give the same results, byte for byte. A bug you hit once, you can hit again.
-
-## Why fieldtwin
-
-If you build software for field-service and trades businesses, you know the options. Test against a client's live books and hope. Wait for vendor sandbox access, then fill an empty account by hand. Or write mocks that return exactly what you expected, and so never catch what you didn't. None of these suits an AI agent, which needs somewhere it can make mistakes many times over, in parallel.
-
-| | A client's live account | Vendor sandbox | Hand-written mocks | **fieldtwin** |
-|---|---|---|---|---|
-| Safe to break | No | Yes | Yes | **Yes** |
-| Ready to use | When the client trusts you | After a developer account, an app, and setup | After you write each endpoint | **`npx fieldtwin`** |
-| Realistic data | Yes | Generic samples, or none | What you typed | **A seeded business with months of history** |
-| Jobber, Housecall Pro, and QuickBooks describe the same business | Yes | No | No | **Yes, or drifted on purpose** |
-| Back to a clean start | Never | By hand | Restart | **`POST /_twin/reset`** |
-| 429s, 5xx, lost answers, duplicate webhooks on demand | No | No | Only the ones you thought of | **Yes, in the vendor's own error format** |
-| Skip ahead in time (token expiry, retries, scheduled events) | No | No | Rarely | **Yes, instantly** |
-| See what your code changed, and undo it | No | No | No | **Checkpoints, change lists, rewind** |
-| Offline, in CI, many copies in parallel | No | No | Yes | **Yes** |
-| Exactly like production | Yes | Nearly | No | **No. Modeled from the public docs, and [FIDELITY.md](FIDELITY.md) says how closely** |
-
-fieldtwin doesn't replace the vendors' sandboxes; it covers what they can't, and a final check in one before you go live is still worth doing. When you have a sandbox, fieldtwin's [conformance suite](conformance/README.md) records what the real API does and scores the twin against it.
-
-## Who it's for
-
-**Developers building integrations for trades and field-service software.** The bugs that cost you are the ones you can't make happen on purpose: a throttled API, a write whose answer never came back, a webhook that arrives twice, a token that expires halfway through a sync. fieldtwin makes them happen whenever you ask, in a business that looks real in every system, and twin time skips the waiting. The [reference integration](#a-worked-example-jobber-to-quickbooks) gets through more than a hundred retries and two hours of token expiry in a couple of seconds. Every run starts from a seed, so a failure replays exactly, in CI or on a teammate's laptop. You ship sooner, and you find the bad night in testing instead of in a customer's books.
-
-**Teams building AI agents that touch a business's money.** An agent needs somewhere to make mistakes, many times over, and you need proof of what it actually did. Mark a checkpoint, let the agent work, and judge it on the exact list of changes it made, not on what it says it did. Then rewind and run it again. Load `mismatched-books` to see whether it notices the systems disagree, or `flaky-apis` to see whether it gives up. The [dashboard](#the-dashboard) shows all of it as it happens.
-
-**Agencies and integrators who sell to trades businesses.** "We test against a full simulation of your Jobber or Housecall Pro and your QuickBooks before anything touches your account" is a promise you can keep, and a reason a cautious owner says yes.
-
-**The businesses themselves**, though they never run it. They get syncs that don't create duplicate customers, leave invoices out of the books, or record a payment twice, and AI assistants that made their mistakes in a copy of the business instead of in theirs.
-
-### What you get
-
-| You get | Instead of |
-|---|---|
-| A working fake business, in Jobber, Housecall Pro, and QuickBooks at once, from one command | Developer accounts, app setup, and test data typed in by hand |
-| Throttling, outages, lost answers, and duplicate webhooks whenever you ask | Meeting them for the first time in production |
-| Hours of retry waits and token expiry, in seconds | Tests that sleep, or that never cover it |
-| The same results from the same seed, every run | "Works on my machine" |
-| An exact list of what your code or agent changed, and an undo | Guessing from logs, on an account you can never reset |
-| [Tests that run on every commit](#testing-on-every-commit), offline, with no vendor account | Checking by hand in a sandbox before each release |
-
-fieldtwin is built by Nick George. Its page, with both demo videos, is at [nickgeorgeai.com/fieldtwin](https://nickgeorgeai.com/fieldtwin); more of his work, and how to reach him, at [nickgeorgeai.com](https://nickgeorgeai.com).
-
-## What's modeled
-
-| | QuickBooks Online | Jobber | Housecall Pro |
-|---|---|---|---|
-| Records | Customers, items, invoices, payments | Clients, jobs, visits, quotes, invoices, users | Customers and their addresses, employees, jobs with appointments and line items, estimates, invoices |
-| Reading | By Id; the query language (`WHERE` with `=`, `<`, `>`, `LIKE`, `IN`, joined by `AND`; `ORDERBY`; paging; `COUNT(*)`); change data capture | GraphQL, with Relay pagination both ways, encoded ids, and dated API versions | REST lists with `page` and `page_size`, sorting, customer search, and the documented job and invoice filters |
-| Writing | Customers and invoices created and updated with SyncTokens (5010 when stale), sparse or full; payments created and applied; `requestid` for safe retries | `clientCreate` | Customers created and updated, addresses added; jobs created, scheduled, and dispatched |
-| Rate limits | 500 requests a minute per company: HTTP 429 | The query-cost budget: 10,000 points refilling 500 a second, `THROTTLED` | Not published: fault rules make 429s, with `RateLimit-Reset` |
-| Webhooks | CloudEvents, signed, retried on Intuit's schedule | HMAC-signed, delivered at least once, retried | The whole record, signed with `Api-Timestamp` and `Api-Signature`, tried once |
-| OAuth 2.0 | Authorize, tokens, refresh (rolling 100 days), revoke | Authorize with PKCE, tokens, refresh tokens that rotate | Authorize, tokens (30 days), refresh tokens that rotate; API keys as `Authorization: Token` |
-
-Anything not listed fails clearly in the vendor's own error format rather than returning made-up data. [FIDELITY.md](FIDELITY.md) has every behavior, how closely it matches, and the docs page it comes from.
+- **It acts like the real APIs.** Same paths, same headers, same JSON. You only change the base URL.
+- **It comes with a fake business.** A trades company with customers, techs, and months of jobs, quotes, invoices, and payments. The same business lives in all three apps.
+- **It breaks when you ask.** Slow down QuickBooks. Lose the answer to a write. Send a webhook twice.
+- **It skips ahead in time.** Hours of retries and token expiry take seconds.
+- **It shows what your code changed, and can undo it.** Mark a moment, run your code, read the list of changes, then rewind.
+- **It gives the same result every time.** Each run starts from a seed. If you hit a bug once, you can hit it again.
 
 ## Quick start
 
-Requires Node 22+.
+You need Node 22 or newer. Start the twin:
 
 ```bash
 npx fieldtwin
@@ -96,14 +30,18 @@ fieldtwin: Rowntree Electric is open for business at http://localhost:4010
 fieldtwin: auth is any-token: ANY Bearer token is accepted. Set FIELDTWIN_AUTH=oauth for real OAuth checks.
 ```
 
-Open http://localhost:4010 in a browser for where everything is. Read a customer from the QuickBooks twin (by default any bearer token works; see [Authentication](#authentication)):
+That's it. Open http://localhost:4010 in a browser to see what's there.
+
+Now try a few calls from a second terminal. Any token works for now (see [Authentication](#authentication)).
+
+Read a customer from QuickBooks:
 
 ```bash
 curl -H "Authorization: Bearer dev" \
   http://localhost:4010/v3/company/9341000000000001/customer/1
 ```
 
-List clients from the Jobber twin:
+List clients from Jobber:
 
 ```bash
 curl -X POST http://localhost:4010/api/graphql \
@@ -113,16 +51,20 @@ curl -X POST http://localhost:4010/api/graphql \
   -d '{"query":"{ clients(first: 5) { nodes { id name } totalCount } }"}'
 ```
 
-List scheduled jobs from the Housecall Pro twin, with an API key (any key works):
+List scheduled jobs from Housecall Pro (any API key works):
 
 ```bash
 curl -H "Authorization: Token dev" \
   "http://localhost:4010/housecallpro/jobs?work_status[]=scheduled&page_size=5"
 ```
 
-Start it in a ready-made situation instead: `npx fieldtwin flaky-apis` (see [Scenarios and faults](#scenarios-and-faults)). `npx fieldtwin --help` lists the scenarios and settings.
+**Want a harder test?** Start in a ready-made situation, like `npx fieldtwin flaky-apis`. See [Scenarios and faults](#scenarios-and-faults). Run `npx fieldtwin --help` to list every scenario and setting.
 
-To work on fieldtwin itself, or run the [dashboard](#the-dashboard) and the [worked example](#a-worked-example-jobber-to-quickbooks), clone it instead: `git clone https://github.com/nickgeorgeseo/fieldtwin && cd fieldtwin && npm ci && npm start`.
+**Want to run the [dashboard](#the-dashboard) or the [worked example](#a-worked-example-jobber-to-quickbooks)?** Clone the repo instead:
+
+```bash
+git clone https://github.com/nickgeorgeseo/fieldtwin && cd fieldtwin && npm ci && npm start
+```
 
 ## Using it with your code
 
@@ -134,27 +76,124 @@ Change only the base URL. Paths, headers, and body shapes match the real APIs.
 | Jobber | `https://api.getjobber.com` | `http://localhost:4010` |
 | Housecall Pro | `https://api.housecallpro.com` | `http://localhost:4010/housecallpro` |
 
-The QuickBooks twin serves one company, realm `9341000000000001`. The Housecall Pro twin serves the real paths under `/housecallpro`, because some of them (`/api/invoices/{uuid}`) start the way Jobber's do.
+- The QuickBooks twin has one company: realm `9341000000000001`.
+- Housecall Pro lives under `/housecallpro`. Some of its paths (like `/api/invoices/{uuid}`) start the same way Jobber's do, so it needs its own prefix.
 
-The QuickBooks and Jobber twins enforce the vendors' documented rate limits in twin time: Jobber answers `THROTTLED` when a query costs more than its budget has left, and QuickBooks answers HTTP 429 after 500 requests in a minute. Advancing the clock lets them recover; a reset starts them full. Housecall Pro doesn't publish its limits, so its twin throttles only when a fault rule says so. Faults can add more throttling on top of any of them.
+### Rate limits
 
-### Configuration
+The QuickBooks and Jobber twins follow each vendor's published rate limits, in twin time:
+
+- **Jobber** answers `THROTTLED` when a query costs more than its budget has left.
+- **QuickBooks** answers HTTP 429 after 500 requests in a minute.
+- **Housecall Pro** doesn't publish its limits. Its twin only throttles when a fault rule tells it to.
+
+Move the clock forward and the limits refill. A reset fills them up. Fault rules can add more throttling on top.
+
+### Settings
 
 | Variable | Default | What it does |
 |---|---|---|
 | `FIELDTWIN_PORT` | `4010` | The port to listen on |
-| `FIELDTWIN_HOST` | `127.0.0.1` | The address to listen on. `0.0.0.0` reaches it from a container or another machine: only on a network you trust, since anyone who can reach the twin can control it ([SECURITY.md](SECURITY.md)) |
-| `FIELDTWIN_AUTH` | `any-token` | `oauth` makes the vendor APIs check tokens the way the real ones do |
-| `FIELDTWIN_SEED` | `42` | Which fake business to generate. The same seed always builds the same one |
+| `FIELDTWIN_HOST` | `127.0.0.1` | The address to listen on. Use `0.0.0.0` to reach it from a container or another machine. Only do this on a network you trust: anyone who can reach the twin can control it ([SECURITY.md](SECURITY.md)) |
+| `FIELDTWIN_AUTH` | `any-token` | Set to `oauth` to check tokens the way the real APIs do |
+| `FIELDTWIN_SEED` | `42` | Which fake business to build. The same seed always builds the same one |
+
+## See what changed, and undo it
+
+Mark a moment. Let your code run. Then read what it did:
+
+```bash
+curl -X POST localhost:4010/_twin/checkpoints/before-agent           # mark this moment
+# ...run your code or agent against http://localhost:4010...
+curl -s "localhost:4010/_twin/checkpoints/before-agent/changes?source=api" | jq -r '.[].summary'
+```
+
+```text
+2026-07-13T11:00:00.000Z  quickbooks  CustomerCreated Id=26 "Dana Whitfield" SyncToken=0  (api)
+2026-07-13T11:00:00.000Z  quickbooks  InvoiceCreated Id=29 DocNumber=1001 "Dana Whitfield" TotalAmt=185.00 Balance=185.00  (api)
+2026-07-13T11:00:00.000Z  quickbooks  CustomerUpdated Id=3 "Harper Alder Jr" SyncToken=1  (api)
+```
+
+Now undo all of it, as if it never happened:
+
+```bash
+curl -X POST localhost:4010/_twin/checkpoints/before-agent/rewind
+```
+
+`?source=api` shows only what your code did. Leave it off to see everything, including what the twin's own scenario did.
+
+### Testing an AI agent
+
+An agent needs a safe place to make mistakes, again and again. You need proof of what it really did.
+
+1. Mark a checkpoint.
+2. Let the agent work against the twin.
+3. Judge it by the change list, not by what it says it did.
+4. Rewind and run it again.
+
+Load `flaky-apis` to see if it gives up when the APIs fight back. Load `mismatched-books` to see if it notices that Jobber, Housecall Pro, and QuickBooks disagree. To let a coding agent drive the twin itself, use the [MCP server](#using-it-from-a-coding-agent-mcp).
+
+## Why fieldtwin
+
+If you build software for trades businesses, you have three ways to test today. None of them is great:
+
+- **Test on a client's real account**, and hope nothing breaks.
+- **Wait for a vendor sandbox**, then fill an empty account by hand.
+- **Write mocks** that return what you expect. They never catch what you didn't expect.
+
+None of these work for an AI agent, either. An agent needs room to fail many times, many copies at once.
+
+| | A client's real account | Vendor sandbox | Hand-written mocks | **fieldtwin** |
+|---|---|---|---|---|
+| Safe to break | No | Yes | Yes | **Yes** |
+| How you get it | Wait until the client trusts you | Make a developer account and an app, then set it up | Write each endpoint yourself | **`npx fieldtwin`** |
+| Real-looking data | Yes | Generic samples, or none | Only what you typed | **A fake business with months of history** |
+| Jobber, Housecall Pro, and QuickBooks match | Yes | No | No | **Yes, or out of sync on purpose** |
+| Back to a clean start | Never | By hand | Restart | **`POST /_twin/reset`** |
+| 429s, 5xx, lost answers, and double webhooks when you ask | No | No | Only the ones you thought of | **Yes, in the vendor's own error format** |
+| Skip ahead in time (token expiry, retries, scheduled events) | No | No | Rarely | **Yes, right away** |
+| See what your code changed, and undo it | No | No | No | **Yes: checkpoints, change lists, rewind** |
+| Offline, in CI, many copies at once | No | No | Yes | **Yes** |
+| Exactly like production | Yes | Nearly | No | **No. It's built from the public docs. [FIDELITY.md](FIDELITY.md) says how close it is** |
+
+fieldtwin doesn't replace the vendor sandboxes. It covers what they can't. A last check in a real sandbox before you go live is still a good idea. If you have a sandbox, the [conformance suite](conformance/README.md) records what the real API does and scores the twin against it.
+
+### Who it's for
+
+- **Developers who build integrations for trades software.** The bugs that hurt most are the ones you can't make happen on purpose: a throttled API, a lost answer, a webhook sent twice, a token that expires mid-sync. fieldtwin makes them happen when you ask. You find the bad night in testing, not in a customer's books.
+- **Teams building AI agents that touch a business's money.** Give the agent a whole business to work in, and get an exact record of what it did.
+- **Agencies that sell to trades businesses.** You can make a promise you can keep: "We test against a full copy of your Jobber or Housecall Pro and your QuickBooks before we touch your account."
+- **The businesses themselves**, even though they never run it. They get syncs that don't make duplicate customers, drop invoices, or record a payment twice.
+
+fieldtwin is built by Nick George. Both demo videos are at [nickgeorgeai.com/fieldtwin](https://nickgeorgeai.com/fieldtwin). More of his work, and how to reach him, is at [nickgeorgeai.com](https://nickgeorgeai.com).
+
+## What's modeled
+
+| | QuickBooks Online | Jobber | Housecall Pro |
+|---|---|---|---|
+| Records | Customers, items, invoices, payments | Clients, jobs, visits, quotes, invoices, users | Customers and their addresses, employees, jobs with appointments and line items, estimates, invoices |
+| Reading | By Id; the query language (`WHERE` with `=`, `<`, `>`, `LIKE`, `IN`, joined by `AND`; `ORDERBY`; paging; `COUNT(*)`); change data capture | GraphQL, with Relay paging both ways, encoded ids, and dated API versions | REST lists with `page` and `page_size`, sorting, customer search, and the documented job and invoice filters |
+| Writing | Create and update customers and invoices with SyncTokens (5010 when stale), sparse or full; create and apply payments; `requestid` for safe retries | `clientCreate` | Create and update customers; add addresses; create, schedule, and dispatch jobs |
+| Rate limits | 500 requests a minute per company, then HTTP 429 | A query-cost budget of 10,000 points that refills 500 a second, then `THROTTLED` | Not published. Fault rules can make 429s, with `RateLimit-Reset` |
+| Webhooks | CloudEvents, signed, retried on Intuit's schedule | HMAC-signed, delivered at least once, retried | The whole record, signed with `Api-Timestamp` and `Api-Signature`, tried once |
+| OAuth 2.0 | Authorize, tokens, refresh (rolling 100 days), revoke | Authorize with PKCE, tokens, refresh tokens that rotate | Authorize, tokens (30 days), refresh tokens that rotate; API keys as `Authorization: Token` |
+
+Anything not on this list fails clearly, in the vendor's own error format. It never makes up data. [FIDELITY.md](FIDELITY.md) lists every behavior, how close it is, and the docs page it comes from.
 
 ## Testing on every commit
 
-Your tests start a twin of their own and reach it the way your app does. Each test loads a fresh world, runs your code against it, and checks the change list: what your code really did, not what it logged. Twin time skips the waiting, so retries and token expiry take seconds, and every world comes from a seed, so a test that fails in CI fails the same way on your laptop.
+Your tests can start a twin of their own. Each test gets a fresh world, runs your code, and checks the change list. That list shows what your code really did, not what it logged. Twin time skips the waiting, so retries and token expiry take seconds. And since every world comes from a seed, a test that fails in CI fails the same way on your laptop.
 
-**1. Write a test.** This one checks for the bug a lost answer causes. QuickBooks can accept two invoices with the same number, so code that retries a create after a timeout, without a `requestid`, books the same work twice:
+**1. Install it.**
+
+```bash
+npm install --save-dev fieldtwin
+```
+
+**2. Write a test.** This one catches a common bug. QuickBooks lets two invoices share a number. So if your code retries a create after a timeout, and doesn't send a `requestid`, it books the same work twice.
 
 ```ts
-// test/sync.test.ts in your project, with fieldtwin installed: npm install --save-dev fieldtwin
+// test/sync.test.ts in your project
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import { startTwin } from "fieldtwin";
@@ -195,16 +234,22 @@ test("books each invoice once, even when QuickBooks loses the answer to a write"
 });
 ```
 
-It uses Node's built-in test runner, and Vitest works the same way. Jest needs its [ESM mode](https://jestjs.io/docs/ecmascript-modules), since fieldtwin is an ES module. Against a sync that retries without a `requestid`, it fails with the duplicate it found:
+This uses Node's built-in test runner. Vitest works the same way. Jest needs its [ESM mode](https://jestjs.io/docs/ecmascript-modules), because fieldtwin is an ES module.
+
+If your sync retries without a `requestid`, the test fails and shows the duplicate:
 
 ```text
 ✖ books each invoice once, even when QuickBooks loses the answer to a write
   AssertionError [ERR_ASSERTION]: an invoice was booked twice: 41, 41
 ```
 
-**2. Run it.** `node --test` (or `npm test`). There's nothing else to start: the test file starts its twin and closes it. Node runs a `.ts` test file as it is from 22.18 (and 23.6); on an older Node, run `node --test --experimental-strip-types`, or `node --test` finds no tests.
+**3. Run it.** Use `node --test` (or `npm test`). You don't need to start anything else. The test file starts its own twin and closes it.
 
-**3. Run it on every commit.** The same command runs in CI, since fieldtwin is a dev dependency like any other. If your tests aren't in Node, or you'd rather keep one twin running beside them, start it as a step of its own and wait until it answers. In GitHub Actions:
+Node 22.18 and newer (and 23.6 and newer) can run a `.ts` test file as it is. On an older Node, run `node --test --experimental-strip-types`. Without that flag, `node --test` finds no tests.
+
+**4. Run it on every commit.** The same command works in CI, since fieldtwin is a normal dev dependency.
+
+If your tests aren't in Node, or you want one twin for all of them, start the twin as its own step. Then wait until it answers. In GitHub Actions:
 
 ```yaml
 # .github/workflows/test.yml in your project
@@ -234,47 +279,47 @@ jobs:
           path: fieldtwin-log.jsonl
 ```
 
-When a run fails, its event log is kept with it: everything your code did to the twin, to read or to replay.
+When a run fails, it keeps the twin's event log. That log holds everything your code did to the twin, so you can read it or replay it.
 
-A few things to know:
+### Good to know
 
-- **Tests that share a twin share its world.** Each file that calls `startTwin()` gets its own, so files can run in parallel; tests within a file take turns, as Node's runner and Vitest run them by default. One twin started beside the tests is shared by all of them: run the files one at a time (`node --test --test-concurrency=1`, Vitest's `--no-file-parallelism`, Jest's `--runInBand`).
-- **`startTwin()` takes the settings the command does**: `seed`, `auth` (`"any-token"` or `"oauth"`), `scenario` (a ready-made one's name or a YAML file's path), and `port` (a free one unless you say). It answers `url`, `port`, and `close()`.
-- **`flaky-apis` checks OAuth tokens for real**, so your code connects through the twin's [OAuth endpoints](#authentication), as it will in production. To test retries alone, follow the scenario with `PUT /_twin/auth` and `{"mode": "any-token"}`.
-- **For a stronger check**, the reference integration's [flaky test](examples/sync-jobber-invoice-to-quickbooks/test/sync-flaky.test.ts) syncs through `flaky-apis` and checks the books end exactly as a clean run leaves them.
+- **Each `startTwin()` gets its own world.** So test files can run at the same time. Tests inside one file take turns, which is what Node's runner and Vitest do by default. If all your tests share one twin started beside them, run the files one at a time: `node --test --test-concurrency=1`, Vitest's `--no-file-parallelism`, or Jest's `--runInBand`.
+- **`startTwin()` takes the same settings as the command:** `seed`, `auth` (`"any-token"` or `"oauth"`), `scenario` (a ready-made name or a YAML file's path), and `port` (a free one if you leave it out). It gives back `url`, `port`, and `close()`.
+- **`flaky-apis` checks OAuth tokens for real.** So your code has to sign in through the twin's [OAuth endpoints](#authentication), just like in production. To test only retries, load the scenario, then send `PUT /_twin/auth` with `{"mode": "any-token"}`.
+- **Want a stronger check?** See the reference integration's [flaky test](examples/sync-jobber-invoice-to-quickbooks/test/sync-flaky.test.ts). It syncs through `flaky-apis`, then checks that the books end up exactly the same as after a clean run.
 
 ## A worked example: Jobber to QuickBooks
 
-[`examples/sync-jobber-invoice-to-quickbooks`](examples/sync-jobber-invoice-to-quickbooks) is a reference integration written like production code, and you're welcome to copy it. It books every paid Jobber invoice into QuickBooks (customer, invoice, payment), on a schedule and from Jobber's webhooks as customers pay. It handles everything the twins throw at it: 429s and 5xx with backoff, answers lost after a write, Jobber's query-cost throttle, expiring and rotating OAuth tokens, stale SyncTokens, customers spelled differently in each system, webhooks that come twice or late, and two syncs at once.
+[`examples/sync-jobber-invoice-to-quickbooks`](examples/sync-jobber-invoice-to-quickbooks) is a full sample integration, written like real production code. Feel free to copy it.
+
+It copies every paid Jobber invoice into QuickBooks: the customer, the invoice, and the payment. It runs on a schedule, and also whenever a Jobber webhook says a customer paid. It handles everything the twins throw at it:
+
+- 429s and 5xx errors, with backoff
+- answers lost after a write
+- Jobber's query-cost throttle
+- OAuth tokens that expire and rotate
+- stale SyncTokens
+- customers spelled differently in each system
+- webhooks that arrive twice or late
+- two syncs running at once
+
+Run it from a clone:
 
 ```bash
 npm start                  # terminal 1
 npm run example:sync       # terminal 2
 ```
 
-Its tests show what testing against a twin buys you: the same sync under `flaky-apis` settles to exactly the books a clean run produces, through more than a hundred retries, and the two hours it waits for its tokens to expire take no real time.
-
-## Testing an AI agent
-
-The twin gives an agent a whole business to work in and you a precise record of what it did. Give each test a checkpoint, let the agent work, then judge it on the change list rather than on what it says it did:
-
-```bash
-curl -X POST localhost:4010/_twin/checkpoints/before-agent
-# ...run your agent against the twin...
-curl "localhost:4010/_twin/checkpoints/before-agent/changes?source=api"
-curl -X POST localhost:4010/_twin/checkpoints/before-agent/rewind
-```
-
-Load `flaky-apis` to see how it copes when the APIs fight back, or `mismatched-books` to see whether it notices that the field-service systems and QuickBooks disagree. To let a coding agent drive the twin itself, use the [MCP server](#using-it-from-a-coding-agent-mcp).
+Its tests show why a twin helps. Under `flaky-apis`, the sync goes through more than a hundred retries. It still ends with exactly the same books as a clean run. And the two hours it waits for tokens to expire take no real time.
 
 ## Authentication
 
-> **By default the twin accepts any bearer token.** That keeps the quick start to one command, and it is the
-> wrong setting for testing your OAuth code. To make the twin check tokens the way the real APIs do, start it
-> with `FIELDTWIN_AUTH=oauth npx fieldtwin`, put `auth: oauth` in a scenario, or switch a running twin:
+> **By default, the twin accepts any bearer token.** That keeps the quick start to one command. But it won't test
+> your OAuth code. To make the twin check tokens the way the real APIs do, start it with
+> `FIELDTWIN_AUTH=oauth npx fieldtwin`, put `auth: oauth` in a scenario, or switch a running twin:
 > `curl -X PUT localhost:4010/_twin/auth -H "Content-Type: application/json" -d '{"mode":"oauth"}'`.
 
-Each vendor has a twin OAuth 2.0 server at the vendor's own paths (under `/housecallpro` for Housecall Pro), so your OAuth client only needs new URLs:
+Each vendor has a twin OAuth 2.0 server at the vendor's own paths. (Housecall Pro's are under `/housecallpro`.) Your OAuth client only needs new URLs:
 
 | Endpoint | Real URL | Twin URL |
 |---|---|---|
@@ -286,11 +331,18 @@ Each vendor has a twin OAuth 2.0 server at the vendor's own paths (under `/house
 | Housecall Pro authorize | `https://pro.housecallpro.com/oauth/authorize` | `http://localhost:4010/housecallpro/oauth/authorize` |
 | Housecall Pro tokens | `https://api.housecallpro.com/oauth/token` | `http://localhost:4010/housecallpro/oauth/token` |
 
-The twin approves every authorization request at once (there is no consent page) and accepts any `client_id` and `client_secret`. Everything after that follows the vendors' docs: codes work once, access tokens last 60 minutes (30 days for Housecall Pro), Jobber and Housecall Pro rotate refresh tokens and reject the old one, QuickBooks keeps the refresh token on a rolling 100 days. Tokens expire on twin time, so `POST /_twin/clock/advance {"minutes": 60}` tests your refresh path in a second. (Jobber's access tokens are JWTs whose `exp` is in twin time too, so compare it with the twin's clock, not your own.)
+How the twin's OAuth works:
 
-A Pro's own Housecall Pro integration uses an API key instead, sent as `Authorization: Token <key>`. The twin can't know which keys a Pro made, so it takes any key, in either auth mode.
+- It approves every request right away. There is no consent page.
+- It accepts any `client_id` and `client_secret`.
+- After that, it follows the vendors' docs. A code works only once. Access tokens last 60 minutes (30 days for Housecall Pro).
+- Jobber and Housecall Pro rotate refresh tokens and reject the old one. QuickBooks keeps its refresh token for a rolling 100 days.
+- Tokens expire in twin time. So `POST /_twin/clock/advance {"minutes": 60}` tests your refresh code in one second.
+- Jobber's access tokens are JWTs, and their `exp` is in twin time too. Compare it with the twin's clock, not your own.
 
-Getting a Jobber token from the command line:
+**Housecall Pro API keys.** A Pro's own Housecall Pro integration uses an API key instead, sent as `Authorization: Token <key>`. The twin can't know which keys a Pro made, so it takes any key, in either auth mode.
+
+To get a Jobber token from the command line:
 
 ```bash
 CODE=$(curl -s -o /dev/null -w '%{redirect_url}' \
@@ -303,7 +355,7 @@ curl -s -X POST http://localhost:4010/api/oauth/token \
 
 ## Webhooks
 
-Every twin sends webhooks the way its vendor does. Each vendor sets them up per app (in a developer portal, or in a Pro's own settings for Housecall Pro); the twin's equivalent is the control plane (or the `twin_set_webhooks` MCP tool):
+Each twin sends webhooks the way its vendor does. With the real vendors, you set up webhooks for each app, in a developer portal (or in the Pro's own settings, for Housecall Pro). With the twin, you use the control plane (or the `twin_set_webhooks` MCP tool):
 
 ```bash
 curl -X PUT localhost:4010/_twin/webhooks -H "Content-Type: application/json" -d '[
@@ -315,15 +367,34 @@ curl -X POST localhost:4010/_twin/actions/jobber/payInvoices -H "Content-Type: a
 curl -X POST localhost:4010/_twin/actions/housecallpro/payInvoices -H "Content-Type: application/json" -d '2'
 ```
 
-**Jobber** deliveries carry Jobber's documented payload (`{ "data": { "webHookEvent": { "topic", "appId", "accountId", "itemId", "occurredAt" } } }`) and an `X-Jobber-Hmac-SHA256` signature made with the subscription's client secret, so your verification code runs unchanged. Like Jobber, the twin delivers at least once: paying an invoice fires `INVOICE_UPDATE` twice, and a delivery your app doesn't accept within a second is sent again later in twin time. `CLIENT_CREATE` and `INVOICE_UPDATE` are modeled so far.
+### Jobber
 
-**QuickBooks** deliveries are CloudEvents, the format Intuit sends today: a JSON array of events like `{ "specversion": "1.0", "type": "qbo.invoice.updated.v1", "intuitentityid": "130", "intuitaccountid": "9341000000000001", ... }`, signed in `intuit-signature` with the subscription's `clientSecret` standing in for your app's verifier token. Customers, invoices, and payments created or updated through the API are announced (`qbo.customer.created.v1`, `qbo.customer.updated.v1`, `qbo.invoice.created.v1`, `qbo.invoice.updated.v1`, `qbo.payment.created.v1`), and a payment also announces each invoice it pays. Your app has 3 seconds to answer HTTP 200; otherwise the twin tries again on Intuit's schedule, from 10 seconds up to every 6 hours of twin time.
+- **Payload:** Jobber's documented shape: `{ "data": { "webHookEvent": { "topic", "appId", "accountId", "itemId", "occurredAt" } } }`.
+- **Signature:** `X-Jobber-Hmac-SHA256`, made with the subscription's client secret. Your check code runs as it is.
+- **Delivery:** at least once, like Jobber. Paying an invoice sends `INVOICE_UPDATE` twice. If your app doesn't accept a delivery within one second, the twin sends it again later in twin time.
+- **Topics so far:** `CLIENT_CREATE` and `INVOICE_UPDATE`.
 
-**Housecall Pro** deliveries carry the documented shared fields (`event`, `company_id`, `event_occurred_at`, `event_created_at`) and the whole record, as the event left it: `{ "event": "job.created", ..., "job": { ... } }`. `Api-Timestamp` and `Api-Signature` follow the docs' verification steps, an HMAC-SHA256 of the timestamp, a dot, and the payload, keyed with the subscription's `clientSecret` as your signing secret. `customer.created`, `customer.updated`, `job.created`, `job.scheduled`, `job.completed`, `job.paid`, `invoice.created`, `invoice.sent`, `invoice.payment.succeeded`, and `invoice.paid` are modeled so far. Jobs get finished, invoiced, and paid by the `completeJobs`, `invoiceJobs`, and `payInvoices` actions, in a scenario's timeline or through the control plane: invoicing a job sends `invoice.created` and then `invoice.sent`, and paying an invoice sends `invoice.payment.succeeded`, `invoice.paid`, and `job.paid`, in that order. The docs promise no retries, so the twin tries each delivery once.
+### QuickBooks
 
-Each URL gets its deliveries one at a time, in order; an app that is slow to answer doesn't hold up deliveries to another. `GET /_twin/webhooks` shows every recent delivery and how your app answered it.
+- **Payload:** CloudEvents, the format Intuit sends today. It's a JSON array of events like `{ "specversion": "1.0", "type": "qbo.invoice.updated.v1", "intuitentityid": "130", "intuitaccountid": "9341000000000001", ... }`.
+- **Signature:** `intuit-signature`. The subscription's `clientSecret` stands in for your app's verifier token.
+- **Topics:** customers, invoices, and payments created or updated through the API: `qbo.customer.created.v1`, `qbo.customer.updated.v1`, `qbo.invoice.created.v1`, `qbo.invoice.updated.v1`, and `qbo.payment.created.v1`. A payment also announces each invoice it pays.
+- **Retries:** your app has 3 seconds to answer HTTP 200. If it doesn't, the twin tries again on Intuit's schedule, from 10 seconds up to every 6 hours of twin time.
 
-Fault rules with a `webhook` topic (`INVOICE_UPDATE`, `qbo.invoice.updated.v1`, `job.created`, or `"*"`) make deliveries misbehave instead of requests: sent twice, or late enough that later ones overtake them. Faulted deliveries carry `X-Twin-Fault`.
+### Housecall Pro
+
+- **Payload:** the documented shared fields (`event`, `company_id`, `event_occurred_at`, `event_created_at`) plus the whole record, as the event left it: `{ "event": "job.created", ..., "job": { ... } }`.
+- **Signature:** `Api-Timestamp` and `Api-Signature`, made the way the docs describe. It's an HMAC-SHA256 of the timestamp, a dot, and the payload. The key is the subscription's `clientSecret`, standing in for your signing secret.
+- **Topics so far:** `customer.created`, `customer.updated`, `job.created`, `job.scheduled`, `job.completed`, `job.paid`, `invoice.created`, `invoice.sent`, `invoice.payment.succeeded`, and `invoice.paid`.
+- **Retries:** none. The docs promise no retries, so the twin tries each delivery once.
+
+Three actions move Housecall Pro jobs along: `completeJobs`, `invoiceJobs`, and `payInvoices`. Run them in a scenario's timeline or through the control plane. Invoicing a job sends `invoice.created`, then `invoice.sent`. Paying an invoice sends `invoice.payment.succeeded`, `invoice.paid`, and `job.paid`, in that order.
+
+### All vendors
+
+Each URL gets its deliveries one at a time, in order. A slow app doesn't hold up deliveries to another app. `GET /_twin/webhooks` shows each recent delivery and how your app answered.
+
+To make deliveries misbehave, give a fault rule a `webhook` topic (`INVOICE_UPDATE`, `qbo.invoice.updated.v1`, `job.created`, or `"*"`). Then it acts on deliveries instead of requests. It can send them twice, or so late that newer ones pass them. Faulted deliveries carry `X-Twin-Fault`.
 
 ```yaml
 faults:
@@ -341,7 +412,7 @@ faults:
 
 ## Scenarios and faults
 
-A scenario is a YAML file: seed, start time, world size, faults, and what happens as time passes. Start the twin with a ready-made one by name, or with your own file:
+A scenario is a YAML file. It sets the seed, the start time, the world's size, the faults, and what happens as time passes. Start the twin with a ready-made one by name, or with your own file:
 
 ```bash
 npx fieldtwin heat-wave-monday
@@ -351,10 +422,12 @@ npx fieldtwin my-scenario.yaml
 | Scenario | What it tests |
 |---|---|
 | `heat-wave-monday` | A busy HVAC Monday: 120 customers, throttled QuickBooks writes, a slow Jobber, and new clients calling in all morning |
-| `mismatched-books` | The field-service systems (Jobber and Housecall Pro) and QuickBooks disagree: customers spelled differently (same email), customers only in the field with unsynced work, customers only in QuickBooks, and a customer QuickBooks has as inactive who has paid for new work since |
-| `flaky-apis` | Retry testing: real OAuth checks plus layered faults (QuickBooks 429s, 503s, and writes whose answer is lost; Jobber 429s, 502s, and webhooks sent twice or late; Housecall Pro 429s with `RateLimit-Reset`, 502s, writes whose answer is lost, and webhooks sent late) while customers keep paying |
+| `mismatched-books` | Jobber and Housecall Pro disagree with QuickBooks: names spelled differently (same email), customers only in the field apps with unsynced work, customers only in QuickBooks, and a customer QuickBooks marks inactive who has paid for new work since |
+| `flaky-apis` | Retry testing: real OAuth checks plus many faults, while customers keep paying. QuickBooks: 429s, 503s, and lost answers to writes. Jobber: 429s, 502s, and webhooks sent twice or late. Housecall Pro: 429s with `RateLimit-Reset`, 502s, lost answers to writes, and late webhooks |
 
-A fault rule matches requests by vendor, method, and path (`pathIncludes`, and `pathExcludes` to leave some alone, like a vendor's OAuth endpoints), and fires at a rate:
+### Fault rules
+
+A fault rule picks requests by vendor, method, and path. Use `pathIncludes` to match a path, and `pathExcludes` to skip some paths (like a vendor's OAuth endpoints). The rule fires at a rate:
 
 ```yaml
 faults:
@@ -365,7 +438,12 @@ faults:
     effect: { status: 429, message: "ThrottleExceeded" }
 ```
 
-Injected failures come back in the vendor's own error format, with the headers it sends (a Housecall Pro 429 has `RateLimit-Reset`, in twin time), and carry an `X-Twin-Fault` header, so you can tell them apart from real bugs. An `effect` can also slow a request down (`latencyMs`), or lose its answer: with `lostResponse: true` the twin does the work first and then answers with the error anyway, the way a gateway timeout hides a write that succeeded. That is the failure a retried write has to survive without happening twice (for QuickBooks, send a `requestid`):
+A fake failure comes back in the vendor's own error format, with the headers that vendor sends. (A Housecall Pro 429 has `RateLimit-Reset`, in twin time.) It also has an `X-Twin-Fault` header, so you can tell it apart from a real bug.
+
+An `effect` can also:
+
+- **Slow a request down**, with `latencyMs`.
+- **Lose the answer**, with `lostResponse: true`. The twin does the work, then answers with an error anyway. It's like a gateway timeout that hides a write that worked. Your retry must not do the write twice. (For QuickBooks, send a `requestid`.)
 
 ```yaml
   - name: qbo-lost-answers
@@ -375,7 +453,9 @@ Injected failures come back in the vendor's own error format, with the headers i
     effect: { status: 504, lostResponse: true }
 ```
 
-A scenario can also schedule what happens as twin time passes. Advancing the clock runs each entry at its own time, recorded with source `scenario`:
+### Timelines
+
+A scenario can also plan what happens as twin time passes. When you move the clock forward, each entry runs at its own time. Its changes are recorded with source `scenario`.
 
 ```yaml
 timeline:
@@ -387,64 +467,55 @@ timeline:
     housecallpro: { completeJobs: 2, invoiceJobs: 2, payInvoices: 1 }   # techs finish work, the Pro invoices it, a customer pays
 ```
 
-Housecall Pro has `newCustomers` too, like Jobber's `newClients`. A job is finished only once all of its visits have begun, so `completeJobs` never marks work done before its time. Finishing a job doesn't invoice it: `invoiceJobs` invoices finished work, the work finished longest ago first, and from then on `payInvoices` can pay it.
+Housecall Pro also has `newCustomers`, like Jobber's `newClients`. A few rules keep its jobs realistic:
 
-A scenario with a typo, an unknown key, or a time without a UTC offset is refused when it loads, with the reason, and the twin stays as it was.
+- `completeJobs` only finishes a job once all of its visits have started.
+- Finishing a job doesn't invoice it. `invoiceJobs` invoices finished work, oldest first.
+- Only then can `payInvoices` pay it.
+
+If a scenario has a typo, an unknown key, or a time with no UTC offset, the twin refuses it when it loads. It tells you why, and it stays as it was.
 
 ## The control plane
 
-Everything under `/_twin` controls the fake world rather than imitating a vendor.
+Everything under `/_twin` controls the fake world. It doesn't act like any vendor.
 
 | Request | What it does |
 |---|---|
-| `GET /_twin` | Company, seed, loaded scenario, twin time, event count, auth mode, active faults, webhook subscriptions, checkpoints, what's scheduled next |
-| `POST /_twin/reset` | Back to the start: the seeded world (the loaded scenario's, if any), with its timeline and faults |
-| `POST /_twin/clock/advance` `{"minutes": 60}` | Move time forward (rate limits refill, tokens expire, scheduled events and their webhooks happen) |
-| `POST /_twin/actions/:vendor/:action` (body: params) | Make something happen now, as if done in the vendor's own app: `jobber/payInvoices` with `2`, `jobber/newClients` with `3`, `housecallpro/invoiceJobs` with `1` |
-| `POST /_twin/checkpoints/:name` | Name this moment |
-| `GET /_twin/checkpoints/:name/changes?source=api` | What your code changed since then (or `seed`, `scenario`, `control`; everything without `source`): each event, with a one-line `summary`. Like the log, it takes `after=` to read on from an earlier read |
-| `POST /_twin/checkpoints/:name/rewind` | Undo everything after the checkpoint. The same requests then meet the same faults |
-| `PUT /_twin/faults` | Replace the active fault rules |
-| `PUT /_twin/auth` `{"mode": "oauth"}` | Check bearer tokens for real (`oauth`) or accept any (`any-token`) |
-| `GET /_twin/scenarios` | The ready-made scenarios and what each one tests |
-| `POST /_twin/scenarios/:name` | Load a ready-made scenario |
-| `POST /_twin/scenario` (YAML body) | Load your own scenario |
-| `GET /_twin/log.jsonl?since=:checkpoint` | The event log, one event per line (all of it without `since`). With the seed, it is everything a bug report needs. Its `X-Twin-Log-Position` header says where the log ends |
-| `GET /_twin/log.jsonl?after=:position` | Only what was recorded after a position an earlier read gave (or after an event's `seq`): how to follow the log as it grows. A 409 means the log has changed in between (a reset, a rewind, a scenario, or a restarted twin): read it again from the start |
-| `PUT /_twin/webhooks` | Replace the webhook subscriptions (see [Webhooks](#webhooks)) |
-| `GET /_twin/webhooks` | The subscriptions, and each recent delivery with how your app answered |
+| `GET /_twin` | Shows the company, seed, scenario, twin time, event count, auth mode, active faults, webhook subscriptions, checkpoints, and what's coming up next |
+| `POST /_twin/reset` | Goes back to the start: the seeded world (or the loaded scenario's), with its timeline and faults |
+| `POST /_twin/clock/advance` `{"minutes": 60}` | Moves time forward. Rate limits refill, tokens expire, and scheduled events (and their webhooks) happen |
+| `POST /_twin/actions/:vendor/:action` (body: params) | Makes something happen now, as if someone did it in the vendor's own app. For example: `jobber/payInvoices` with `2`, `jobber/newClients` with `3`, `housecallpro/invoiceJobs` with `1` |
+| `POST /_twin/checkpoints/:name` | Marks this moment |
+| `GET /_twin/checkpoints/:name/changes?source=api` | Lists what your code changed since then, each with a one-line `summary`. Use `seed`, `scenario`, or `control` for other sources, or leave `source` off for all. Add `after=` to read on from an earlier read |
+| `POST /_twin/checkpoints/:name/rewind` | Undoes everything after the checkpoint. The same requests then meet the same faults |
+| `PUT /_twin/faults` | Replaces the active fault rules |
+| `PUT /_twin/auth` `{"mode": "oauth"}` | Checks bearer tokens for real (`oauth`), or accepts any (`any-token`) |
+| `GET /_twin/scenarios` | Lists the ready-made scenarios and what each one tests |
+| `POST /_twin/scenarios/:name` | Loads a ready-made scenario |
+| `POST /_twin/scenario` (YAML body) | Loads your own scenario |
+| `GET /_twin/log.jsonl?since=:checkpoint` | The event log, one event per line (all of it if you leave off `since`). With the seed, it's everything a bug report needs. The `X-Twin-Log-Position` header says where the log ends |
+| `GET /_twin/log.jsonl?after=:position` | Only what came after a position from an earlier read (or after an event's `seq`). Use it to follow the log as it grows. A 409 means the log changed in between (a reset, rewind, scenario, or restart), so read it again from the start |
+| `PUT /_twin/webhooks` | Replaces the webhook subscriptions (see [Webhooks](#webhooks)) |
+| `GET /_twin/webhooks` | Shows the subscriptions, and each recent delivery with how your app answered |
 
 ## The dashboard
 
-[`dashboard/`](dashboard/README.md) is a web dashboard for a running twin: everything in the control plane from a browser, the event log as it grows, and QuickBooks side by side with Jobber or Housecall Pro, every customer and invoice marked as matching or drifted.
+[`dashboard/`](dashboard/README.md) is a web dashboard for a running twin. It does everything the control plane does, from a browser. It shows the event log as it grows. It also puts QuickBooks side by side with Jobber or Housecall Pro, and marks each customer and invoice as matching or out of sync.
+
+Run it from a clone:
 
 ```bash
 npm start                                   # terminal 1: the twin
 cd dashboard && npm ci && npm run dev       # terminal 2: http://localhost:4020
 ```
 
-It is a Next.js package of its own and a client of the twin like any other: it uses only `/_twin`, so watching your code spends no rate limit and draws no fault.
+It's a separate Next.js package. It talks to the twin like any other client, using only `/_twin`. So watching your code uses up no rate limit and sets off no faults.
 
 ## Using it from a coding agent (MCP)
 
-`npx fieldtwin mcp` starts the twin and an MCP server over stdio (`npm run --silent mcp` in a clone, so npm's own lines stay off stdout). Its tools mirror the control plane:
+`npx fieldtwin mcp` starts the twin plus an MCP server over stdio. (In a clone, use `npm run --silent mcp`, so npm's own output stays off stdout.)
 
-| Tool | What it does |
-|---|---|
-| `twin_status` | Company, seed, scenario, twin time, auth mode, active faults, checkpoints, what's scheduled next |
-| `twin_reset` | Back to the start of the loaded scenario (or the default world) |
-| `twin_advance_clock` | Move time forward; scheduled scenario events happen on the way |
-| `twin_checkpoint`, `twin_changes`, `twin_rewind` | Mark a moment, list what changed since (optionally only your API calls), undo it |
-| `twin_list_scenarios`, `twin_load_scenario` | Pick a ready-made scenario by name, or load your own YAML |
-| `twin_set_faults` | Make the APIs misbehave on purpose |
-| `twin_set_auth` | Accept any token, or check OAuth tokens for real |
-| `twin_export_log` | The event log as JSON Lines, all of it or since a checkpoint |
-| `twin_run_action` | Make something happen now: customers pay, clients call in, techs finish jobs, finished work is invoiced |
-| `twin_set_webhooks`, `twin_webhooks` | Subscribe your app to webhooks; see what was delivered and how it answered |
-
-Each tool carries MCP's tool annotations, so a client that asks before running a tool that changes things knows which ones do. The five that only look are marked read-only. The ones that replace or throw away what's there are marked destructive: resetting, rewinding, loading a scenario, setting faults or webhooks, and reusing a checkpoint's name. Only `twin_advance_clock` and `twin_run_action` reach outside the twin, by delivering webhooks to the URLs you subscribed.
-
-Claude Code:
+Add it to Claude Code:
 
 ```bash
 claude mcp add fieldtwin -- npx -y fieldtwin mcp
@@ -456,22 +527,46 @@ Other MCP clients (Cursor, Claude Desktop, VS Code) take the same command in the
 { "mcpServers": { "fieldtwin": { "command": "npx", "args": ["-y", "fieldtwin", "mcp"] } } }
 ```
 
-It is in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.nickgeorgeseo/fieldtwin) as `io.github.nickgeorgeseo/fieldtwin`, so clients and directories that read the registry install it with the same command and its settings.
+It's in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.nickgeorgeseo/fieldtwin) as `io.github.nickgeorgeseo/fieldtwin`. Clients and directories that read the registry install it with the same command and settings.
 
-Add a scenario's name after `mcp` to start in it. The MCP server starts a twin of its own, on port 4010 unless `FIELDTWIN_PORT` says otherwise, so stop any other twin there first (`claude mcp add -e FIELDTWIN_PORT=4011 ...` picks another port). It exits when the agent closes the session.
+**Good to know:**
 
-The MCP tools only control the test world. Your agent still calls the vendor APIs over HTTP, the same way production code will.
+- Add a scenario's name after `mcp` to start in that scenario.
+- The MCP server starts its own twin, on port 4010 unless `FIELDTWIN_PORT` says otherwise. Stop any other twin on that port first, or pick another port: `claude mcp add -e FIELDTWIN_PORT=4011 ...`.
+- It stops when the agent closes the session.
+- The MCP tools only control the test world. Your agent still calls the vendor APIs over HTTP, just like production code will.
+
+The tools match the control plane:
+
+| Tool | What it does |
+|---|---|
+| `twin_status` | Shows the company, seed, scenario, twin time, auth mode, active faults, checkpoints, and what's coming up next |
+| `twin_reset` | Goes back to the start of the loaded scenario (or the default world) |
+| `twin_advance_clock` | Moves time forward. Scheduled scenario events happen along the way |
+| `twin_checkpoint`, `twin_changes`, `twin_rewind` | Marks a moment, lists what changed since (or only your API calls), and undoes it |
+| `twin_list_scenarios`, `twin_load_scenario` | Picks a ready-made scenario by name, or loads your own YAML |
+| `twin_set_faults` | Makes the APIs misbehave on purpose |
+| `twin_set_auth` | Accepts any token, or checks OAuth tokens for real |
+| `twin_export_log` | Gives the event log as JSON Lines, all of it or since a checkpoint |
+| `twin_run_action` | Makes something happen now: customers pay, clients call in, techs finish jobs, finished work gets invoiced |
+| `twin_set_webhooks`, `twin_webhooks` | Subscribes your app to webhooks, and shows what was delivered and how your app answered |
+
+Each tool carries MCP's tool annotations. That way, a client that asks before running risky tools knows which ones change things:
+
+- **Read-only:** the five tools that only look.
+- **Destructive:** the ones that replace or throw away what's there. That's resetting, rewinding, loading a scenario, setting faults or webhooks, and reusing a checkpoint's name.
+- **Reach outside the twin:** only `twin_advance_clock` and `twin_run_action`, because they deliver webhooks to the URLs you subscribed.
 
 ## When something looks wrong
 
 | You see | What it means |
 |---|---|
-| `fieldtwin: port 4010 is already in use` | Another twin (or something else) has the port. `FIELDTWIN_PORT=4011 npx fieldtwin` |
-| HTTP 401 from any vendor | The twin is checking tokens (`auth` is `oauth`, from `FIELDTWIN_AUTH`, a scenario, or `PUT /_twin/auth`). Get a token from the twin's OAuth endpoints, or switch back to `any-token`. Housecall Pro also answers 401 for an `Authorization` header not written exactly `Token <key>` or `Bearer <token>` |
+| `fieldtwin: port 4010 is already in use` | Another twin (or something else) is using the port. Pick another one: `FIELDTWIN_PORT=4011 npx fieldtwin` |
+| HTTP 401 from any vendor | The twin is checking tokens (`auth` is `oauth`, set by `FIELDTWIN_AUTH`, a scenario, or `PUT /_twin/auth`). Get a token from the twin's OAuth endpoints, or switch back to `any-token`. Housecall Pro also answers 401 if the `Authorization` header isn't written exactly as `Token <key>` or `Bearer <token>` |
 | Jobber `THROTTLED` on every try | The query asks for more than the whole 10,000-point budget, so it can never run. Ask for fewer nodes with `first` or `last` |
-| QuickBooks 5010 `Stale Object` | Your update sent an old `SyncToken`, as the real API would refuse too. Read the record again and retry |
+| QuickBooks 5010 `Stale Object` | Your update sent an old `SyncToken`. The real API would refuse it too. Read the record again and retry |
 | An `X-Twin-Fault` header | A fault rule fired, on purpose. `GET /_twin` lists the active ones |
-| A 500 that mentions a bug in fieldtwin | Please [open an issue](https://github.com/nickgeorgeseo/fieldtwin/issues) with the twin's log and `GET /_twin/log.jsonl` |
+| A 500 that mentions a bug in fieldtwin | Please [open an issue](https://github.com/nickgeorgeseo/fieldtwin/issues). Include the twin's output and `GET /_twin/log.jsonl` |
 
 ## Project layout
 
@@ -499,13 +594,17 @@ dashboard/     a web dashboard for a running twin (Next.js, a package of its own
 test/          tests by vendor and area, plus core and the architecture guards
 ```
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how it fits together and the three rules that keep it easy to change. Read it before changing anything in `core/`.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it all fits together, and the three rules that keep it easy to change. Read it before you change anything in `core/`.
 
 ## Contributing
 
-Contributions are welcome, especially ones that make the twins more faithful. [CONTRIBUTING.md](CONTRIBUTING.md) walks through adding an endpoint, from the vendor's docs page to the test to the FIDELITY.md row; every vendor folder has the same shape, so once you've read one you can read them all. If you have a QuickBooks sandbox company, a Jobber testing account, or a Housecall Pro account on the MAX or XL plan that you keep for testing, the most valuable thing you can do is record the [conformance suite](conformance/README.md) against it: `npm run conformance:record` turns the twin's guesses into evidence. Check first that the vendor's API terms allow it ([links to each](conformance/README.md#recording)). Build only from public documentation; never paste vendor code, private docs, or real customer data.
+Contributions are welcome, most of all ones that make the twins more like the real APIs.
 
-Where it's going: more Jobber writes as their inputs reach the public docs, recordings from real sandboxes, more of Housecall Pro, then more vendors (Samsara or Motive, EDI trading partners) and a benchmark for dispatch and operations agents. [ARCHITECTURE.md](ARCHITECTURE.md#roadmap) has the roadmap.
+- **Add an endpoint.** [CONTRIBUTING.md](CONTRIBUTING.md) walks you through it: from the vendor's docs page, to the test, to the FIDELITY.md row. Every vendor folder has the same shape, so once you know one, you know them all.
+- **Record the conformance suite.** Do you keep a QuickBooks sandbox company, a Jobber testing account, or a Housecall Pro account on the MAX or XL plan for testing? Then the most helpful thing you can do is record the [conformance suite](conformance/README.md) against it. `npm run conformance:record` turns the twin's guesses into proof. First, check that the vendor's API terms allow it ([links to each](conformance/README.md#recording)).
+- **Use public docs only.** Never paste vendor code, private docs, or real customer data.
+
+**What's next:** more Jobber writes as their inputs reach the public docs, recordings from real sandboxes, more of Housecall Pro, then more vendors (Samsara or Motive, EDI trading partners), and a benchmark for dispatch and operations agents. See the [roadmap](ARCHITECTURE.md#roadmap).
 
 ## Disclaimer and license
 
