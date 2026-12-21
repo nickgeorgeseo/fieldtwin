@@ -1,4 +1,6 @@
 # fieldtwin
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nickgeorgeseo-fieldtwin-e684e73f/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nickgeorgeseo-fieldtwin-e684e73f)
+
 
 [![CI](https://github.com/nickgeorgeseo/fieldtwin/actions/workflows/ci.yml/badge.svg)](https://github.com/nickgeorgeseo/fieldtwin/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
